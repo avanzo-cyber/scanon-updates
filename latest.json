@@ -1,0 +1,24 @@
+{
+ "archive": "scanon-indicators-2026122309.scanonbundle",
+ "built_at": "2026-12-23T09:51:28Z",
+ "checked_at": "2026-12-23T09:51:27Z",
+ "counts": {
+  "apk_sha256": 9888,
+  "apps": 338,
+  "certificate_cname_patterns": 1,
+  "certificate_organizations": 6,
+  "certificates_sha1": 982,
+  "packages": 698
+ },
+ "format": "scanon-update-index/1",
+ "sequence": 2026122309,
+ "sha256": "0b8041cd80ea43d38a59ce14b611122d390dc698ead1d88d6c406c50b25b2981",
+ "size": 995655,
+ "sources": [
+  "Echap stalkerware-indicators",
+  "ESET malware-ioc",
+  "MVT indicators",
+  "Amnesty Tech investigations"
+ ],
+ "version": "aefabf20cd1d"
+}
