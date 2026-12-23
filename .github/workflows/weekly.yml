@@ -1,0 +1,68 @@
+# Builds, signs and publishes SCANON's threat data every week.
+#
+# Code is on `main`; the published files (latest.json and the one signed
+# bundle it names) are the only commit on the `data` branch, replaced each
+# run. Tablets read https://raw.githubusercontent.com/<owner>/<repo>/data/latest.json
+#
+# The signing key is the repository secret SCANON_SIGNING_KEY (an Ed25519
+# PEM). It is written to the runner's temporary folder for one step and
+# deleted; it is never printed, and this workflow never runs for pull requests,
+# so forks cannot reach it.
+name: Weekly threat data
+
+on:
+  schedule:
+    - cron: "30 2 * * 1"     # Mondays 02:30 UTC (08:00 in India)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the two libraries the tool needs
+        run: pip install -r requirements.txt
+
+      - name: Fetch what is published now
+        run: |
+          mkdir -p out
+          if git fetch --depth 1 origin data 2>/dev/null; then
+            git worktree add site FETCH_HEAD
+            cp site/latest.json out/ 2>/dev/null || true
+            cp site/*.scanonbundle out/ 2>/dev/null || true
+          fi
+
+      - name: Build, sign and check
+        env:
+          SIGNING_KEY: ${{ secrets.SCANON_SIGNING_KEY }}
+        run: |
+          if [ -z "$SIGNING_KEY" ]; then echo "SCANON_SIGNING_KEY is not set"; exit 1; fi
+          umask 077
+          printf '%s\n' "$SIGNING_KEY" > "$RUNNER_TEMP/key.pem"
+          previous=""
+          [ -f out/latest.json ] && previous=out/latest.json
+          python tools/publish_update.py --key "$RUNNER_TEMP/key.pem" --out out --previous "$previous"
+          rm -f "$RUNNER_TEMP/key.pem"
+          python tools/verify_published.py out
+
+      - name: Publish to the data branch
+        run: |
+          cd out
+          git init -q -b data
+          git add latest.json ./*.scanonbundle
+          git -c user.name="scanon-updates" -c user.email="actions@users.noreply.github.com" \
+            commit -q -m "Threat data $(date -u +%Y-%m-%d)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data
